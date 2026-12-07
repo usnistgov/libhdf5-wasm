@@ -43,7 +43,7 @@ jobs:
         with:
           repository: HDFGroup/hdf5
           # HDF5 tags are v1.14.6, v1.12.3, etc. Adjust if you need hdf5-1.14.6
-          ref: v${{ matrix.hdf5 }}
+          ref: ${{ matrix.hdf5 }}
           path: hdf5
           fetch-depth: 0
 
