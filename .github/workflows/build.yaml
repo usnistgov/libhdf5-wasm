@@ -1,99 +1,104 @@
+name: Build HDF5 Wasm Matrix
+
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       emsdk_version:
-        description: 'Emscripten SDK version (e.g., 3.1.50)'
-        required: true
-        type: string
-        default: '3.1.68'
-      title:
-        description: 'Release title (e.g., v0.7.3 (Emscripten 3.1.50))'
-        required: true
-        type: string
-        default: 'testing'
+        description: 'Emscripten SDK version'
+        required: false
+        default: '7.0.1'
 
-name: Build HDF5 Wasm
+permissions:
+  contents: write
 
 jobs:
-  build-wasm:
+  build:
     runs-on: ubuntu-latest
     container: ghcr.io/kanaverse/emcmake-docker/builder:2024-10-01
-    
+    strategy:
+      fail-fast: false
+      matrix:
+        hdf5: ['2.0.0', '2.3.0']
+        # add more versions here, or drive from workflow_dispatch
+
     steps:
-      - name: Checkout
+      - name: Checkout libhdf5-wasm
         uses: actions/checkout@v5
 
-      - name: Fetch release name
+      - name: Set env
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            # Use workflow inputs for manual triggers
-            echo "EMSDK_VERSION=${{ inputs.emsdk_version }}" >> $GITHUB_ENV
-            echo "TITLE=${{ inputs.title }}" >> $GITHUB_ENV
-            echo "Using workflow inputs: ${{ inputs.title }}"
-          else
-            # Parse from tag for release triggers
-            release=${GITHUB_REF#refs/*/}
-            echo "RELEASE=${release}" >> $GITHUB_ENV
-            emsdk=$(echo ${release} | sed "s/^v[^_]*_//") 
-            echo "EMSDK_VERSION=${emsdk}" >> $GITHUB_ENV
-            prefix=$(echo ${release} | sed "s/_.*//") 
-            title="${prefix} (Emscripten ${emsdk})"
-            echo "TITLE=${title}" >> $GITHUB_ENV
-            echo $title
-          fi
+          echo "EMSDK_VERSION=${{ inputs.emsdk_version || '7.0.1' }}" >> $GITHUB_ENV
+          echo "HDF5_VERSION=${{ matrix.hdf5 }}" >> $GITHUB_ENV
 
-      - name: Activate Emscripten version
+      - name: Activate Emscripten
         run: |
           cd /emsdk && git pull
           emsdk install ${{ env.EMSDK_VERSION }}
           emsdk activate ${{ env.EMSDK_VERSION }}
 
-      - name: Install libatomic for wasm-opt
-        run: |
-          apt-get update
-          apt-get install -y libatomic1
+      - name: Checkout HDF5 ${{ matrix.hdf5 }}
+        uses: actions/checkout@v4
+        with:
+          repository: HDFGroup/hdf5
+          # HDF5 tags are v1.14.6, v1.12.3, etc. Adjust if you need hdf5-1.14.6
+          ref: v${{ matrix.hdf5 }}
+          path: hdf5
+          fetch-depth: 0
 
-      - name: Build library packages
+      - name: Install deps
+        run: |
+          apt-get update && apt-get install -y libatomic1
+
+      - name: Build
         run: ./build.sh
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-
-      - name: Build tools
+      - name: Package tools
         run: |
           make tools
           npm pack tools-package/
 
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hdf5-${{ matrix.hdf5 }}-${{ env.EMSDK_VERSION }}
+          path: |
+            dist/*-Emscripten.tar.gz
+            hdf5-wasm-tools-*.tgz
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          # merge-multiple: true  # optional
+
+      - name: Collect tarballs
+        run: |
+          mkdir -p release-files
+          find artifacts -type f \( -name "*-Emscripten.tar.gz" -o -name "hdf5-wasm-tools-*.tgz" \) -exec cp {} release-files/ \;
+          ls -lh release-files
+
       - name: Prettify release body
         run: |
           echo "Built with:" > release.txt
-          echo "- "$(cmake --version | head -1) >> release.txt
-          echo "- "$(emcc -v 2>&1 | head -1) >> release.txt
+          echo "- Emscripten ${{ env.EMSDK_VERSION || '3.1.68' }}" >> release.txt
           echo "" >> release.txt
           echo "File SHA256:" >> release.txt
-          echo \`\`\` >> release.txt
-          for x in $(ls *-Emscripten.tar.gz)
-          do
-              shasum -a 256 $x >> release.txt
-          done
-          for x in $(ls hdf5-wasm-tools-*.tgz)
-          do
-              shasum -a 256 $x >> release.txt
-          done
-          echo \`\`\` >> release.txt
+          echo '```' >> release.txt
+          shasum -a 256 release-files/* >> release.txt
+          echo '```' >> release.txt
           cat release.txt
 
-      - name: Publish tarballs
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            *-Emscripten.tar.gz
-            hdf5-wasm-tools-*.tgz
-          name: ${{ env.TITLE }}
-          body_path: release.txt 
+          files: release-files/*
+          name: ${{ github.ref_name }}
+          body_path: release.txt
