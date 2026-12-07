@@ -5,14 +5,10 @@ function(configure_wasm_hdf5_tools)
     return()
   endif()
 
-  include("${_WASM_TOOLS_DIR}/plugin_symbols.cmake")
-
   set(HDF5_TOOLS
     h5dump h5repack h5diff h5ls h5stat h5copy h5mkgrp h5repart
     h5jam h5unjam h5clear h5debug h5format_convert h5perf_serial h5watch
   )
-  list(APPEND HDF5_PLUGIN_SYMBOLS main)
-  format_exported_functions(HDF5_PLUGIN_SYMBOLS HDF5_PLUGIN_SYMBOLS_STRING)
 
   foreach(tool ${HDF5_TOOLS})
     if(TARGET ${tool})
