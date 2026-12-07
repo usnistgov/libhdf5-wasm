@@ -57,7 +57,7 @@ jobs:
           apt-get install -y libatomic1
 
       - name: Build library packages
-        run: make all
+        run: ./build.sh
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
