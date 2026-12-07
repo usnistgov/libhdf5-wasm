@@ -1,6 +1,6 @@
 {
   "name": "hdf5-wasm-tools",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Tools from the HDF5 library compiled to WebAssembly",
   "homepage": "https://github.com/usnistgov/libhdf5-wasm/tree/main/tools-package",
   "repository": {
@@ -32,5 +32,14 @@
     "README.md"
   ],
   "author": "",
-  "license": "SEE LICENSE IN LICENSE.txt"
+  "license": "SEE LICENSE IN LICENSE.txt",
+  "emscripten": "7.0.1",
+  "peerDependencies": {
+    "h5wasm-plugins": "^0.4.0"
+  },
+  "peerDependenciesMeta": {
+    "h5wasm-plugins": {
+      "optional": true
+    }
+  }
 }
