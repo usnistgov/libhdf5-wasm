@@ -6,18 +6,16 @@ Support for GZIP and SZIP compression (through libz and libsz) are included.
 ## Building
 ### Prerequisites
  * Emscripten
- * CMake >= 3.10
- * make
+ * CMake >= 3.24
 
 ### Build
 * clone this repository
 * activate emscripten (`emcc` and `emcmake`)
-* alter `CMakeLists.txt` with whatever flags and options you want
-* run `make all` to build all supported versions of hdf5, currently:
-  * 1.10.10
-  * 1.12.2
-  * 1.14.2
-* this will create gzipped tarballs of all chosen versions e.g. HDF5-1.12.2-Emscripten.tar.gz
+* clone hdf5 from github with:
+   - `git clone --max-depth=1 --branch=2.3.0 https://github.com/HDFGroup/hdf5`
+* run `./build.sh`
+* this will create a tarball in `dist`, e.g. `./dist/HDF5-2.3.0-Emscripten.tar.gz` with the full distribution (including tools)
+
 # Using prebuilt artifacts
 Prebuilt CMake TGZ packages are attached to the releases of this repository.  In e.g. HDF5-1.12.1-Emscripten.tar.gz you will find:
  * `share/COPYING` license for HDF5
@@ -34,7 +32,7 @@ e.g.
  * `bin/h5dump`
  * `bin/h5repack`
 
-These require that you have nodejs >= 16 installed and on your path (they use `#!/usr/bin/env -S node` shebang to invoke nodejs).  _They do not depend on any installed HDF5 libraries, and are statically linked_
+These require that you have nodejs >= 16 installed and on your path (they use `#!/usr/bin/env node` shebang to invoke nodejs).  _They do not depend on any installed HDF5 libraries, and are statically linked_
 
 ## Using CMake FetchContent
 To pull in automatically for use with CMake, see example below. This functionality is provided based on contributions from [@LTLA](https://github.com/LTLA) (thanks!)
@@ -47,7 +45,7 @@ To pull in automatically for use with CMake, see example below. This functionali
 
 ```cmake
 # CMakeLists.txt:
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.24)
 include(FetchContent)
 
 project(libhdf5-test
@@ -58,21 +56,21 @@ project(libhdf5-test
 
 FetchContent_Declare(
   libhdf5-wasm
-  URL https://github.com/usnistgov/libhdf5-wasm/releases/download/v0.4.0_3.1.43/HDF5-1.12.2-Emscripten.tar.gz
+  URL https://github.com/usnistgov/libhdf5-wasm/releases/download/v0.7.0_7.0.1/HDF5-2.3.0-Emscripten.tar.gz
   # URL_HASH SHA256=7089f9bf29dc3759d7aa77848cfa12d546eabd152d40dd00a90aace99c056600
 )
 FetchContent_MakeAvailable(libhdf5-wasm)
-set(HDF5_DIR ${libhdf5-wasm_SOURCE_DIR}/cmake)
+set(HDF5_DIR ${libhdf5-wasm_SOURCE_DIR}/lib/cmake/hdf5)
 find_package(HDF5 REQUIRED CONFIG)
 
 # build a project using only C headers (libhdf5.a, libhdf5_hl.a):
 # add_executable(test test.cpp)
-# target_link_libraries(test hdf5-static hdf5_hl-static)
+# target_link_libraries(test PRIVATE hdf5::hdf5_hl)
 
 # build a project using C++ headers 
 # (C headers + libhdf5_cpp.a, libhdf5_hl_cpp.a):
 add_executable(test_cpp test_cpp.cpp)
-target_link_libraries(test_cpp hdf5_hl_cpp-static hdf5_cpp-static)
+target_link_libraries(test_cpp PRIVATE hdf5::hdf5_hl_cpp)
 
 # Optional flags to set when building your project
 set_target_properties(test_cpp PROPERTIES
