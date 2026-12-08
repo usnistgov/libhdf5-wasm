@@ -79,7 +79,7 @@ jobs:
           npm pack tools-package/
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hdf5-${{ matrix.hdf5 }}-${{ env.EMSDK_VERSION }}
           path: |
@@ -103,7 +103,7 @@ jobs:
           echo "RELEASE=${release}" >> $GITHUB_ENV
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           path: artifacts
           # merge-multiple: true  # optional
