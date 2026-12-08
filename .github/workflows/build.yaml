@@ -16,7 +16,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: ghcr.io/kanaverse/emcmake-docker/builder:2024-10-01
     strategy:
       fail-fast: false
       matrix:
@@ -25,18 +24,23 @@ jobs:
 
     steps:
       - name: Checkout libhdf5-wasm
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set env
         run: |
           echo "EMSDK_VERSION=${{ inputs.emsdk_version || '7.0.1' }}" >> $GITHUB_ENV
           echo "HDF5_VERSION=${{ matrix.hdf5 }}" >> $GITHUB_ENV
 
-      - name: Activate Emscripten
-        run: |
-          cd /emsdk && git pull
-          emsdk install ${{ env.EMSDK_VERSION }}
-          emsdk activate ${{ env.EMSDK_VERSION }}
+      - name: Setup emsdk
+        uses: emscripten-core/setup-emsdk@v15
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+          actions-cache-folder: 'emsdk-cache'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false # Disable automatic npm caching if not required
 
       - name: Checkout HDF5 ${{ matrix.hdf5 }}
         uses: actions/checkout@v4
@@ -45,11 +49,11 @@ jobs:
           # HDF5 tags are v1.14.6, v1.12.3, etc. Adjust if you need hdf5-1.14.6
           ref: ${{ matrix.hdf5 }}
           path: hdf5
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Install deps
         run: |
-          apt-get update && apt-get install -y libatomic1
+          apt-get update && apt-get install -y libatomic1 cmake
 
       - name: Build
         run: ./build.sh
