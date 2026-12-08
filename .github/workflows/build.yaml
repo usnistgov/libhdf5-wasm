@@ -47,7 +47,7 @@ jobs:
           echo "HDF5_VERSION=${{ matrix.hdf5 }}" >> $GITHUB_ENV
 
       - name: Setup emsdk
-        uses: emscripten-core/setup-emsdk@v15
+        uses: emscripten-core/setup-emsdk@v16
         with:
           version: ${{ env.EMSDK_VERSION }}
           actions-cache-folder: 'emsdk-cache'
@@ -103,7 +103,7 @@ jobs:
           echo "RELEASE=${release}" >> $GITHUB_ENV
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
           # merge-multiple: true  # optional
@@ -128,7 +128,7 @@ jobs:
           cat release.txt
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: release-files/*
           name: ${{ github.ref_name }}
