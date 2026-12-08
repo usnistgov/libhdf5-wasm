@@ -26,9 +26,24 @@ jobs:
       - name: Checkout libhdf5-wasm
         uses: actions/checkout@v7
 
-      - name: Set env
+      - name: Fetch release name
         run: |
-          echo "EMSDK_VERSION=${{ inputs.emsdk_version || '7.0.1' }}" >> $GITHUB_ENV
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # Use workflow inputs for manual triggers
+            echo "EMSDK_VERSION=${{ inputs.emsdk_version }}" >> $GITHUB_ENV
+            echo "TITLE=${{ inputs.title }}" >> $GITHUB_ENV
+            echo "Using workflow inputs: ${{ inputs.title }}"
+          else
+            # Parse from tag for release triggers
+            release=${GITHUB_REF#refs/*/}
+            echo "RELEASE=${release}" >> $GITHUB_ENV
+            emsdk=$(echo ${release} | sed "s/^v[^_]*_//") 
+            echo "EMSDK_VERSION=${emsdk}" >> $GITHUB_ENV
+            prefix=$(echo ${release} | sed "s/_.*//") 
+            title="${prefix} (Emscripten ${emsdk})"
+            echo "TITLE=${title}" >> $GITHUB_ENV
+            echo $title
+          fi
           echo "HDF5_VERSION=${{ matrix.hdf5 }}" >> $GITHUB_ENV
 
       - name: Setup emsdk
@@ -77,6 +92,16 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Fetch release name
+        run: |
+          release=${GITHUB_REF#refs/*/}
+          emsdk=$(echo ${release} | sed "s/^v[^_]*_//")
+          echo "EMSDK_VERSION=${emsdk}" >> $GITHUB_ENV
+          prefix=$(echo ${release} | sed "s/_.*//")
+          title="${prefix} (Emscripten ${emsdk})"
+          echo "TITLE=${title}" >> $GITHUB_ENV
+          echo "RELEASE=${release}" >> $GITHUB_ENV
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
@@ -91,8 +116,10 @@ jobs:
 
       - name: Prettify release body
         run: |
-          echo "Built with:" > release.txt
-          echo "- Emscripten ${{ env.EMSDK_VERSION || '3.1.68' }}" >> release.txt
+          echo "${{ env.TITLE }}" > release.txt
+          echo "" >> release.txt
+          echo "Built with:" >> release.txt
+          echo "- Emscripten ${{ env.EMSDK_VERSION }}" >> release.txt
           echo "" >> release.txt
           echo "File SHA256:" >> release.txt
           echo '```' >> release.txt
